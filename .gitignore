@@ -1,0 +1,19 @@
+# Gradle / build
+.gradle/
+.kotlin/
+build/
+captures/
+
+# Configuración local (ruta del SDK, claves): NUNCA subir
+local.properties
+*.keystore
+*.jks
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# APK compilado (se publica como Release, no en el repo)
+*.apk
+*.aab
