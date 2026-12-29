@@ -39,7 +39,7 @@ Una IA inventa la palabra secreta y la app reparte los papeles al azar.
 
 ## ¿Qué es?
 
-**Impostor** es una app Android para jugar en persona al juego del impostor. Todos los jugadores reciben la **misma palabra secreta**, menos uno: **el impostor**, al que solo le sale que es el impostor.
+**Impostor** es una app Android para jugar en persona al juego del impostor. Todos los jugadores reciben la **misma palabra secreta**, menos **el impostor (o los impostores, tú eliges cuántos)**, a quienes solo les sale que lo son.
 
 Por turnos, cada uno dice algo relacionado con la palabra, sin ponérselo fácil al impostor. El impostor tiene que disimular y descubrir de qué se habla. Al final se vota para pillarlo.
 
@@ -62,13 +62,14 @@ La app hace solo lo que hace falta y nada más: **no hay rondas, ni puntos, ni c
 ## Cómo se juega
 
 1. **Añade a los jugadores** en el menú principal (mínimo 3). La lista se guarda para la próxima partida.
-2. Pulsa **Empezar**. La IA genera una palabra en un par de segundos.
-3. Aparece **"Turno de [nombre]"**. Esa persona **mantiene pulsada la tarjeta**: se da la vuelta y muestra la palabra (en verde) o **ERES EL IMPOSTOR** (en rojo). Al soltar, vuelve a quedar boca abajo.
-4. Pulsa **Pasar a [siguiente]** y dale el móvil a esa persona. El botón no se activa hasta que el jugador ha mirado su tarjeta, así nadie se queda sin verla.
-5. Cuando la ha visto el último, pulsa **Empezar**. La app dice **quién empieza a hablar**, elegido al azar (puede tocarle al impostor).
-6. Jugad: cada uno dice una palabra o pista y después votáis.
-7. Al terminar:
-   - **Mostrar palabra** enseña la palabra y quién era el impostor.
+2. **Elige cuántos impostores** habrá con las flechas. El máximo depende de los jugadores: siempre quedan al menos dos con la palabra. También se guarda.
+3. Pulsa **Empezar**. La IA genera una palabra en un par de segundos.
+4. Aparece **"Turno de [nombre]"**. Esa persona **mantiene pulsada la tarjeta**: se da la vuelta y muestra la palabra (en verde) o **ERES EL IMPOSTOR** (en rojo). Si hay varios, la tarjeta dice cuántos sois, pero no quiénes son los demás. Al soltar, vuelve a quedar boca abajo.
+5. Pulsa **Pasar a [siguiente]** y dale el móvil a esa persona. El botón no se activa hasta que el jugador ha mirado su tarjeta, así nadie se queda sin verla.
+6. Cuando la ha visto el último, pulsa **Empezar**. La app dice **quién empieza a hablar**, elegido al azar (puede tocarle al impostor).
+7. Jugad: cada uno dice una palabra o pista y después votáis.
+8. Al terminar:
+   - **Mostrar palabra** enseña la palabra y quiénes eran los impostores.
    - **Volver a empezar** genera otra palabra con los mismos jugadores y reparte los papeles de nuevo.
 
 > **¿No os gusta la palabra?** Mientras os pasáis el móvil siempre tenéis arriba el botón **Otra palabra**, que la descarta y genera una nueva desde el primer jugador.
@@ -77,12 +78,14 @@ La app hace solo lo que hace falta y nada más: **no hay rondas, ni puntos, ni c
 
 | | |
 |---|---|
+| **Varios impostores** | Elige cuántos antes de cada partida, desde 1 hasta el número de jugadores menos 2. |
 | **Palabras ilimitadas** | Las genera una IA en cada partida. No hay una lista fija que acabéis aprendiéndoos. |
 | **Sin nombres propios** | Ni personas, ni actores, ni películas, ni marcas. Solo palabras comunes: alimentos, animales, objetos, lugares, profesiones, deportes… |
 | **56 categorías** | La app elige una categoría al azar en cada partida para que las palabras sean variadas. |
 | **Sin repeticiones** | Recuerda las últimas 60 palabras y no las repite. |
-| **Azar real** | Impostor, quién empieza y palabra final se eligen con `SecureRandom` en el propio móvil, no los decide la IA. |
+| **Azar real** | Impostores, quién empieza y palabra final se eligen con `SecureRandom` en el propio móvil, no los decide la IA. |
 | **3 proveedores de IA** | Gemini, Claude o ChatGPT, con tu propia clave API. |
+| **Diseño Liquid Glass** | Paneles de cristal translúcido sobre un fondo de luces en movimiento. |
 | **Tarjeta con giro 3D** | Animación de volteo y vibración al pulsar. |
 | **Ligera** | APK de ~1 MB, sin anuncios, sin cuentas, sin rastreadores. |
 
@@ -154,7 +157,7 @@ flowchart LR
 
 ## Privacidad y seguridad
 
-- 🔑 **Tu clave se queda en tu móvil**, en el almacenamiento privado de la app, y solo se envía al proveedor que hayas elegido.
+- 🔑 **Tu clave se queda en tu móvil**, en el almacenamiento privado de la app y fuera de las copias de seguridad de Android, y solo se envía al proveedor que hayas elegido.
 - 🚫 **El repositorio y el APK publicado no contienen ninguna clave.**
 - 📵 **Sin analíticas, anuncios ni cuentas.** El único permiso que pide la app es `INTERNET`.
 - 📤 Al proveedor de IA solo le llega el texto de la petición (categoría y palabras a evitar). **Nunca los nombres de los jugadores.**
@@ -187,8 +190,9 @@ En Windows usa `gradlew.bat assembleRelease`. También puedes abrir la carpeta c
 
 ```
 app/src/main/java/com/impostor/app/
-├── MainActivity.kt     # Toda la interfaz (Compose): jugadores, tarjetas, final y ajustes
-├── GameViewModel.kt    # Estado del juego y sorteo de impostor y de quién empieza
+├── MainActivity.kt     # Pantallas (Compose): jugadores, tarjetas, final y ajustes
+├── Glass.kt            # Estilo Liquid Glass: colores, fondo animado, paneles y botones
+├── GameViewModel.kt    # Estado del juego y sorteo de impostores y de quién empieza
 ├── WordGenerator.kt    # Prompt, llamadas a Gemini, Claude y OpenAI, y limpieza de la respuesta
 └── AiSettings.kt       # Proveedores, modelos por defecto y guardado de claves
 ```
@@ -201,7 +205,7 @@ app/src/main/java/com/impostor/app/
 | Cambiar las **reglas del prompt** | Función `buildPrompt` en [`WordGenerator.kt`](app/src/main/java/com/impostor/app/WordGenerator.kt) |
 | Cambiar los **modelos por defecto** | Enum `Provider` en [`AiSettings.kt`](app/src/main/java/com/impostor/app/AiSettings.kt) |
 | Cambiar **cuántas palabras se recuerdan** | Función `rememberWord` en [`GameViewModel.kt`](app/src/main/java/com/impostor/app/GameViewModel.kt) (60 por defecto) |
-| Cambiar los **colores** | Constantes al principio de [`MainActivity.kt`](app/src/main/java/com/impostor/app/MainActivity.kt) |
+| Cambiar los **colores** | Constantes al principio de [`Glass.kt`](app/src/main/java/com/impostor/app/Glass.kt) |
 
 ## Solución de problemas
 

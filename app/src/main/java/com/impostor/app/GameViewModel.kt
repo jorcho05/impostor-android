@@ -32,8 +32,8 @@ sealed interface TestState {
 
 data class Round(
     val word: String,
-    val impostor: Int,   // elegido al azar por la app
-    val starter: Int,    // elegido al azar por la app (puede ser el impostor)
+    val impostors: Set<Int>,   // elegidos al azar por la app
+    val starter: Int,          // elegido al azar por la app (puede ser el impostor)
 )
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
@@ -43,6 +43,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
 
     val players = mutableStateListOf<String>().apply { addAll(loadList("players")) }
+    private var wantedImpostors by mutableStateOf(prefs.getInt("impostors", 1))
+
+    /** Siempre quedan al menos dos jugadores con la palabra. */
+    val maxImpostors: Int get() = (players.size - 2).coerceAtLeast(1)
+
+    /** Impostores de la próxima partida: lo elegido, ajustado a los jugadores que hay. */
+    val impostorCount: Int get() = wantedImpostors.coerceIn(1, maxImpostors)
+
     private val recentWords = loadList("recent").toMutableList()
     val ai = AiSettingsStore(prefs)
 
@@ -78,6 +86,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun changeImpostors(count: Int) {
+        wantedImpostors = count.coerceIn(1, maxImpostors)
+        prefs.edit().putInt("impostors", wantedImpostors).apply()
+    }
+
     /** Empezar, volver a empezar u "otra palabra": siempre genera una palabra nueva. */
     fun newRound() {
         if (players.size < 3) {
@@ -96,7 +109,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 rememberWord(word)
                 round = Round(
                     word = word,
-                    impostor = random.nextInt(players.size),
+                    impostors = players.indices.shuffled(random).take(impostorCount).toSet(),
                     starter = random.nextInt(players.size),
                 )
                 current = 0

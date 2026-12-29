@@ -4,11 +4,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +24,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Close
@@ -30,12 +34,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -48,31 +51,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-private val Bg = Color(0xFF12101A)
-private val Surface = Color(0xFF1E1A2B)
-private val Accent = Color(0xFF8B6CFF)
-private val Red = Color(0xFFE5484D)
-private val Green = Color(0xFF2FBF71)
-private val Muted = Color(0xFFA8A3B8)
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // La app siempre es oscura: iconos del sistema en claro
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
                     primary = Accent,
                     onPrimary = Color.White,
                     background = Bg,
-                    surface = Surface,
                     error = Red,
                 )
             ) {
+                LiquidBackground(Modifier.fillMaxSize())
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Bg)
                         .safeDrawingPadding()
                         .padding(horizontal = 20.dp, vertical = 12.dp)
                 ) {
@@ -92,15 +89,17 @@ private fun App(vm: GameViewModel = viewModel()) {
         else -> BackHandler { vm.backToSetup() }
     }
 
-    when (screen) {
-        Screen.Setup -> SetupScreen(vm)
-        Screen.Loading -> LoadingScreen(onCancel = vm::backToSetup)
-        is Screen.Error -> ErrorScreen(
-            screen.message, onRetry = vm::newRound, onBack = vm::backToSetup, onSettings = vm::openSettings,
-        )
-        Screen.Reveal -> RevealScreen(vm)
-        Screen.Final -> FinalScreen(vm)
-        Screen.Settings -> SettingsScreen(vm)
+    Crossfade(screen, animationSpec = tween(220), label = "pantalla") { s ->
+        when (s) {
+            Screen.Setup -> SetupScreen(vm)
+            Screen.Loading -> LoadingScreen(onCancel = vm::backToSetup)
+            is Screen.Error -> ErrorScreen(
+                s.message, onRetry = vm::newRound, onBack = vm::backToSetup, onSettings = vm::openSettings,
+            )
+            Screen.Reveal -> RevealScreen(vm)
+            Screen.Final -> FinalScreen(vm)
+            Screen.Settings -> SettingsScreen(vm)
+        }
     }
 }
 
@@ -125,8 +124,8 @@ private fun SetupScreen(vm: GameViewModel) {
                 Text("IMPOSTOR", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                 Text("Añade a los jugadores", color = Muted, fontSize = 16.sp)
             }
-            IconButton(onClick = vm::openSettings, modifier = Modifier.size(52.dp)) {
-                Icon(Icons.Filled.Settings, contentDescription = "Ajustes de IA", tint = Muted, modifier = Modifier.size(30.dp))
+            GlassButton(onClick = vm::openSettings, modifier = Modifier.size(52.dp)) {
+                Icon(Icons.Filled.Settings, contentDescription = "Ajustes de IA", tint = Color.White, modifier = Modifier.size(26.dp))
             }
         }
         if (!vm.aiReady) {
@@ -134,15 +133,14 @@ private fun SetupScreen(vm: GameViewModel) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF3A2A12))
+                    .glass(PanelShape, Amber.copy(alpha = 0.22f))
                     .clickable(onClick = vm::openSettings)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFFFB74D))
+                Icon(Icons.Filled.Warning, contentDescription = null, tint = Amber)
                 Spacer(Modifier.width(10.dp))
-                Text("Configura tu clave API de IA para poder jugar", color = Color(0xFFFFD699), modifier = Modifier.weight(1f))
+                Text("Configura tu clave API de IA para poder jugar", color = Color.White, modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -161,28 +159,29 @@ private fun SetupScreen(vm: GameViewModel) {
                     imeAction = ImeAction.Done,
                 ),
                 keyboardActions = KeyboardActions(onDone = { add() }),
-                shape = RoundedCornerShape(14.dp),
+                shape = PanelShape,
+                colors = glassFieldColors(),
             )
             Spacer(Modifier.width(10.dp))
-            FilledIconButton(
+            GlassButton(
                 onClick = { add() },
                 modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(14.dp),
-            ) { Icon(Icons.Filled.Add, contentDescription = "Añadir") }
+                tint = Accent.copy(alpha = 0.75f),
+            ) { Icon(Icons.Filled.Add, contentDescription = "Añadir", tint = Color.White) }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(vm.players, key = { _, p -> p }) { i, p ->
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Surface)
-                        .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        .animateItem()
+                        .glass()
+                        .padding(start = 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${i + 1}", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp))
+                    Text("${i + 1}", color = Muted, fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp))
                     Text(p, color = Color.White, fontSize = 18.sp, modifier = Modifier.weight(1f))
                     IconButton(onClick = { vm.removePlayer(i) }) {
                         Icon(Icons.Filled.Close, contentDescription = "Quitar", tint = Muted)
@@ -198,8 +197,43 @@ private fun SetupScreen(vm: GameViewModel) {
                 color = Muted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
+        } else if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+            // Con el teclado abierto se oculta para dejar sitio a la lista
+            ImpostorPicker(vm.impostorCount, vm.maxImpostors, vm.players.size, vm::changeImpostors)
+            Spacer(Modifier.height(12.dp))
         }
         BigButton("Empezar", enabled = vm.players.size >= 3, onClick = vm::newRound)
+    }
+}
+
+@Composable
+private fun ImpostorPicker(count: Int, max: Int, players: Int, onChange: (Int) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .glass()
+            .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Impostores", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Máximo $max con $players jugadores",
+                color = Muted, fontSize = 13.sp,
+            )
+        }
+        GlassButton(onClick = { onChange(count - 1) }, enabled = count > 1, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Menos impostores", tint = Color.White)
+        }
+        AnimatedContent(count, label = "impostores", modifier = Modifier.width(48.dp)) { n ->
+            Text(
+                "$n", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        GlassButton(onClick = { onChange(count + 1) }, enabled = count < max, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Más impostores", tint = Color.White)
+        }
     }
 }
 
@@ -212,7 +246,7 @@ private fun LoadingScreen(onCancel: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CircularProgressIndicator(color = Accent, modifier = Modifier.size(56.dp))
+        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(56.dp))
         Spacer(Modifier.height(20.dp))
         Text("Generando palabra…", color = Color.White, fontSize = 20.sp)
         Spacer(Modifier.height(32.dp))
@@ -233,7 +267,7 @@ private fun ErrorScreen(message: String, onRetry: () -> Unit, onBack: () -> Unit
         Spacer(Modifier.height(32.dp))
         BigButton("Reintentar", onClick = onRetry)
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onSettings) { Text("Ajustes de IA", color = Accent) }
+        TextButton(onClick = onSettings) { Text("Ajustes de IA", color = Color.White) }
         TextButton(onClick = onBack) { Text("Volver a jugadores", color = Muted) }
     }
 }
@@ -275,7 +309,8 @@ private fun RevealScreen(vm: GameViewModel) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 FlipCard(
                     word = round.word,
-                    isImpostor = i == round.impostor,
+                    isImpostor = i in round.impostors,
+                    impostorCount = round.impostors.size,
                     onHold = { h -> holding = h; if (h) seen = true },
                 )
             }
@@ -294,16 +329,15 @@ private fun RevealScreen(vm: GameViewModel) {
 }
 
 @Composable
-private fun FlipCard(word: String, isImpostor: Boolean, onHold: (Boolean) -> Unit) {
+private fun FlipCard(word: String, isImpostor: Boolean, impostorCount: Int, onHold: (Boolean) -> Unit) {
     var pressed by remember { mutableStateOf(false) }
-    val rotation by animateFloatAsState(if (pressed) 180f else 0f, tween(320), label = "flip")
+    val rotation by animateFloatAsState(if (pressed) 180f else 0f, spring(dampingRatio = 0.8f, stiffness = 260f), label = "flip")
     val haptic = LocalHapticFeedback.current
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(36.dp)
 
     Box(
         Modifier
-            .fillMaxHeight()
-            .aspectRatio(0.7f, matchHeightConstraintsFirst = true)
+            .fillMaxSize()
             .graphicsLayer {
                 rotationY = rotation
                 cameraDistance = 14f * density
@@ -328,9 +362,7 @@ private fun FlipCard(word: String, isImpostor: Boolean, onHold: (Boolean) -> Uni
             Box(
                 Modifier
                     .fillMaxSize()
-                    .clip(shape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF3A2D7A), Color(0xFF1E1A2B))))
-                    .border(2.dp, Accent.copy(alpha = 0.5f), shape),
+                    .glass(shape),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -345,16 +377,18 @@ private fun FlipCard(word: String, isImpostor: Boolean, onHold: (Boolean) -> Uni
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer { rotationY = 180f }
-                    .clip(shape)
-                    .background(Brush.linearGradient(listOf(color.copy(alpha = 0.35f), Surface)))
-                    .border(2.dp, color, shape)
+                    .glass(shape, color.copy(alpha = 0.30f))
                     .padding(20.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 if (isImpostor) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("ERES EL", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("IMPOSTOR", color = Red, fontSize = 40.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                        Text("IMPOSTOR", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                        if (impostorCount > 1) {
+                            Spacer(Modifier.height(10.dp))
+                            Text("Sois $impostorCount impostores", color = Color.White, fontSize = 16.sp)
+                        }
                     }
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -381,7 +415,7 @@ private fun FinalScreen(vm: GameViewModel) {
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -390,32 +424,35 @@ private fun FinalScreen(vm: GameViewModel) {
                 vm.players[round.starter], color = Color.White, fontSize = 48.sp,
                 fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = 52.sp,
             )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                if (round.impostors.size == 1) "Hay 1 impostor" else "Hay ${round.impostors.size} impostores",
+                color = Muted, fontSize = 16.sp,
+            )
 
             if (vm.wordShown) {
                 Spacer(Modifier.height(36.dp))
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Surface)
+                        .glass()
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text("La palabra era", color = Muted, fontSize = 16.sp)
                     Text(round.word, color = Green, fontSize = 34.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
-                    Text("El impostor era", color = Muted, fontSize = 16.sp)
-                    Text(vm.players[round.impostor], color = Red, fontSize = 30.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                    Text(
+                        if (round.impostors.size == 1) "El impostor era" else "Los impostores eran",
+                        color = Muted, fontSize = 16.sp,
+                    )
+                    Text(round.impostors.sorted().joinToString("\n") { vm.players[it] }, color = Red, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                 }
             }
         }
 
         if (!vm.wordShown) {
-            OutlinedButton(
-                onClick = vm::showWord,
-                modifier = Modifier.fillMaxWidth().height(58.dp),
-                shape = RoundedCornerShape(16.dp),
-            ) { Text("Mostrar palabra", fontSize = 18.sp, color = Color.White) }
+            GlassButton(onClick = vm::showWord, modifier = Modifier.fillMaxWidth().height(60.dp)) { Text("Mostrar palabra", fontSize = 18.sp, color = Color.White) }
             Spacer(Modifier.height(10.dp))
         }
         BigButton("Volver a empezar", onClick = vm::newRound)
@@ -437,7 +474,6 @@ private fun SettingsScreen(vm: GameViewModel) {
     var key by remember(provider) { mutableStateOf(vm.ai.key(provider)) }
     var model by remember(provider) { mutableStateOf(vm.ai.model(provider)) }
     var showKey by remember { mutableStateOf(false) }
-    val fieldShape = RoundedCornerShape(14.dp)
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -457,18 +493,13 @@ private fun SettingsScreen(vm: GameViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Provider.entries.forEach { p ->
                     val selected = p == provider
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(52.dp)
-                            .clip(fieldShape)
-                            .background(if (selected) Accent else Surface)
-                            .border(1.dp, if (selected) Accent else Color(0xFF3A3450), fieldShape)
-                            .clickable {
-                                provider = p
-                                vm.selectProvider(p)
-                            },
-                        contentAlignment = Alignment.Center,
+                    GlassButton(
+                        onClick = {
+                            provider = p
+                            vm.selectProvider(p)
+                        },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        tint = if (selected) Accent.copy(alpha = 0.75f) else null,
                     ) {
                         Text(
                             p.label, color = if (selected) Color.White else Muted,
@@ -493,7 +524,8 @@ private fun SettingsScreen(vm: GameViewModel) {
                         Text(if (showKey) "Ocultar" else "Ver", color = Muted)
                     }
                 },
-                shape = fieldShape,
+                shape = PanelShape,
+                colors = glassFieldColors(),
             )
             Text("Consíguela en ${provider.keyUrl}", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
 
@@ -501,7 +533,7 @@ private fun SettingsScreen(vm: GameViewModel) {
             if (guessed != null && guessed != provider) {
                 Text(
                     "Esta clave parece de ${guessed.label}. Toca aquí para cambiar.",
-                    color = Color(0xFFFFB74D), fontSize = 13.sp,
+                    color = Amber, fontSize = 13.sp,
                     modifier = Modifier
                         .padding(top = 6.dp)
                         .clickable {
@@ -521,7 +553,8 @@ private fun SettingsScreen(vm: GameViewModel) {
                 singleLine = true,
                 placeholder = { Text(provider.defaultModel) },
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                shape = fieldShape,
+                shape = PanelShape,
+                colors = glassFieldColors(),
             )
             Text(
                 "Déjalo vacío para usar el recomendado (${provider.defaultModel}).",
@@ -529,18 +562,17 @@ private fun SettingsScreen(vm: GameViewModel) {
             )
 
             Spacer(Modifier.height(24.dp))
-            OutlinedButton(
+            GlassButton(
                 onClick = { vm.testAi(provider, key, model) },
                 enabled = key.isNotBlank() && vm.testState != TestState.Running,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
             ) { Text("Probar conexión", color = Color.White, fontSize = 16.sp) }
 
             Spacer(Modifier.height(12.dp))
             when (val t = vm.testState) {
                 TestState.Idle -> Unit
                 TestState.Running -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(color = Accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(10.dp))
                     Text("Probando…", color = Muted)
                 }
@@ -568,10 +600,10 @@ private fun Label(text: String) {
 
 @Composable
 private fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(
+    GlassButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(58.dp),
-        shape = RoundedCornerShape(16.dp),
-    ) { Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        modifier = Modifier.fillMaxWidth().height(60.dp),
+        tint = Accent.copy(alpha = 0.75f),
+    ) { Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
 }
